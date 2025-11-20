@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoB Campaign Assistant</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1a1a1a;
+            color: #e0e0e0;
+            padding: 16px;
+            min-height: 100vh;
+        }
+        h1 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 24px;
+            color: #f0f0f0;
+        }
+        h2 {
+            font-size: 18px;
+            margin: 20px 0 12px 0;
+            color: #d0d0d0;
+        }
+        .section {
+            background-color: #2a2a2a;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        button {
+            background-color: #444;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 16px;
+            font-size: 16px;
+            min-height: 60px;
+            cursor: pointer;
+            margin: 4px;
+        }
+        button:active {
+            background-color: #555;
+        }
+        .dice-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .dice-result {
+            text-align: center;
+            font-size: 32px;
+            font-weight: bold;
+            padding: 20px;
+            margin-top: 12px;
+            background-color: #333;
+            border-radius: 4px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        input {
+            width: 100%;
+            padding: 16px;
+            font-size: 16px;
+            border: 1px solid #444;
+            border-radius: 4px;
+            background-color: #333;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+        .form-group {
+            margin-bottom: 12px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #444;
+        }
+        th {
+            background-color: #333;
+            font-weight: bold;
+        }
+        .delete-btn {
+            background-color: #663333;
+            padding: 8px 16px;
+            min-height: 40px;
+            margin: 0;
+        }
+        .delete-btn:active {
+            background-color: #774444;
+        }
+        .save-load-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .add-btn {
+            background-color: #336633;
+            width: 100%;
+        }
+        .add-btn:active {
+            background-color: #447744;
+        }
+        .empty-state {
+            text-align: center;
+            color: #888;
+            padding: 20px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <h1>SoB Campaign Assistant</h1>
+
+    <!-- Dice Roller Section -->
+    <div class="section">
+        <h2>Dice Roller</h2>
+        <div class="dice-grid">
+            <button onclick="rollDie(6)">d6</button>
+            <button onclick="rollDie(8)">d8</button>
+            <button onclick="rollDie(10)">d10</button>
+            <button onclick="rollDie(12)">d12</button>
+            <button onclick="rollDie(20)">d20</button>
+        </div>
+        <div class="dice-result" id="diceResult">-</div>
+    </div>
+
+    <!-- Towns Section -->
+    <div class="section">
+        <h2>Towns</h2>
+        <div class="form-group">
+            <input type="text" id="townName" placeholder="Town Name">
+            <input type="number" id="townGold" placeholder="Gold" value="0">
+            <button class="add-btn" onclick="addTown()">Add Town</button>
+        </div>
+        <div id="townsTable"></div>
+    </div>
+
+    <!-- Mines Section -->
+    <div class="section">
+        <h2>Mines</h2>
+        <div class="form-group">
+            <input type="text" id="mineName" placeholder="Mine Name">
+            <input type="number" id="mineDanger" placeholder="Danger Level" value="1">
+            <button class="add-btn" onclick="addMine()">Add Mine</button>
+        </div>
+        <div id="minesTable"></div>
+    </div>
+
+    <!-- Save/Load Section -->
+    <div class="section">
+        <h2>Campaign Data</h2>
+        <div class="save-load-grid">
+            <button onclick="saveCampaign()">Save Campaign</button>
+            <button onclick="loadCampaign()">Load Campaign</button>
+        </div>
+    </div>
+
+    <script>
+        // Campaign data structure
+        let campaign = {
+            towns: [],
+            mines: []
+        };
+
+        // Dice roller (Random.Range pattern from DieRoller.cs)
+        function rollDie(sides) {
+            const result = Math.floor(Math.random() * sides) + 1;
+            document.getElementById('diceResult').textContent = result;
+        }
+
+        // Town management
+        function addTown() {
+            const nameInput = document.getElementById('townName');
+            const goldInput = document.getElementById('townGold');
+            
+            const name = nameInput.value.trim();
+            if (!name) {
+                alert('Please enter a town name');
+                return;
+            }
+
+            const town = {
+                id: Date.now(),
+                name: name,
+                gold: parseInt(goldInput.value) || 0
+            };
+
+            campaign.towns.push(town);
+            nameInput.value = '';
+            goldInput.value = '0';
+            renderTowns();
+        }
+
+        function deleteTown(id) {
+            campaign.towns = campaign.towns.filter(t => t.id !== id);
+            renderTowns();
+        }
+
+        function renderTowns() {
+            const container = document.getElementById('townsTable');
+            
+            if (campaign.towns.length === 0) {
+                container.innerHTML = '<div class="empty-state">No towns added yet</div>';
+                return;
+            }
+
+            let html = '<table><thead><tr><th>Name</th><th>Gold</th><th></th></tr></thead><tbody>';
+            
+            campaign.towns.forEach(town => {
+                html += `
+                    <tr>
+                        <td>${town.name}</td>
+                        <td>${town.gold}</td>
+                        <td><button class="delete-btn" onclick="deleteTown(${town.id})">Delete</button></td>
+                    </tr>
+                `;
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // Mine management
+        function addMine() {
+            const nameInput = document.getElementById('mineName');
+            const dangerInput = document.getElementById('mineDanger');
+            
+            const name = nameInput.value.trim();
+            if (!name) {
+                alert('Please enter a mine name');
+                return;
+            }
+
+            const mine = {
+                id: Date.now(),
+                name: name,
+                danger: parseInt(dangerInput.value) || 1
+            };
+
+            campaign.mines.push(mine);
+            nameInput.value = '';
+            dangerInput.value = '1';
+            renderMines();
+        }
+
+        function deleteMine(id) {
+            campaign.mines = campaign.mines.filter(m => m.id !== id);
+            renderMines();
+        }
+
+        function renderMines() {
+            const container = document.getElementById('minesTable');
+            
+            if (campaign.mines.length === 0) {
+                container.innerHTML = '<div class="empty-state">No mines added yet</div>';
+                return;
+            }
+
+            let html = '<table><thead><tr><th>Name</th><th>Danger</th><th></th></tr></thead><tbody>';
+            
+            campaign.mines.forEach(mine => {
+                html += `
+                    <tr>
+                        <td>${mine.name}</td>
+                        <td>${mine.danger}</td>
+                        <td><button class="delete-btn" onclick="deleteMine(${mine.id})">Delete</button></td>
+                    </tr>
+                `;
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // Data persistence (JsonUtility pattern from Unity reference)
+        function saveCampaign() {
+            try {
+                const json = JSON.stringify(campaign);
+                localStorage.setItem('sob-campaign', json);
+                alert('Campaign saved successfully!');
+            } catch (e) {
+                alert('Error saving campaign: ' + e.message);
+            }
+        }
+
+        function loadCampaign() {
+            try {
+                const json = localStorage.getItem('sob-campaign');
+                if (!json) {
+                    alert('No saved campaign found');
+                    return;
+                }
+                
+                campaign = JSON.parse(json);
+                renderTowns();
+                renderMines();
+                alert('Campaign loaded successfully!');
+            } catch (e) {
+                alert('Error loading campaign: ' + e.message);
+            }
+        }
+
+        // Initialize UI on page load
+        window.onload = function() {
+            renderTowns();
+            renderMines();
+            
+            // Auto-load existing campaign if available
+            const saved = localStorage.getItem('sob-campaign');
+            if (saved) {
+                try {
+                    campaign = JSON.parse(saved);
+                    renderTowns();
+                    renderMines();
+                } catch (e) {
+                    console.error('Error auto-loading campaign:', e);
+                }
+            }
+        };
+    </script>
+</body>
+</html>
